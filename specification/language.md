@@ -524,7 +524,7 @@ The standard environment of Oceanic includes:
 | `join_list`                    | `(List(a), List(a)) -> List(a)`                  | Concatenate two lists                                                  |
 | `slice`                        | `(List(a), Int, Int) -> List(a)`                 | Returns a sub-list of values between `[start, stop)` clamped to bounds |
 
-The standard prelude included in all files unless `--bare` is used contains:
+The standard prelude included in all files contains:
 
 ```
 # identity function
@@ -629,17 +629,3 @@ join = overload(add, concat);
 (>=>) = |f, g| |x| and_then(f(x), g);
 (|>) = |x, f| f(x);
 ```
-
-## Oceanic binary
-
-The command line interface of Oceanic is as follows:
-
-```
-usage: oceanic [--bare] [--types] [file.ocean ...]
-Reads standard input if no file is given.
-```
-
-- `--bare`: omit prelude.ocean
-
-- `--types`: type-check only and print top-level type aliases with inferred kinds, ability declarations with parameter kinds and method signatures, impl blocks (including where constraints), value binding signatures, and the result type
-
