@@ -1,0 +1,18 @@
+#
+# oceanic.oceanic
+# ============================================
+# Oceanic compiler
+#
+# This is self-hosted in Oceanic and originally bootstrapped with a Rust version
+# of the Oceanic compiler.
+# ============================================
+# 
+# license: LICENSE
+# authors: Aurore <contact@aurore.sh>
+#
+
+main = || 
+    _ = println("Hello World!");
+    exit_with(0);
+
+main()
