@@ -1,0 +1,108 @@
+#
+# prelude.oceanic
+# ============================================
+# This contains all of the built-in functions/operators provided
+# by default to all oceanic programs (see `language.md`)
+#
+
+# identity function
+id = |x| x;
+
+# compose two functions f, g into f(g(x))
+compose = |f, g| |x| f(g(x));
+
+# inverse of a boolean value
+not = |b| match b { True => False, False => True };
+
+# integer equality
+eq = |x, y| match lt(x, y) { True => False, False => not(lt(y, x)) };
+
+# floating point equality
+#
+# WARN: this probably shouldn't be used
+feq = |x, y| match flt(x, y) { True => False, False => not(flt(y, x)) };
+
+# if a result is Ok(a), then applies f to the inner a, otherwise
+# does nothing and passes on the error
+and_then = |result, f| match result {
+    Ok(value) => f(value),
+    Err(error) => Err(error)
+};
+
+# a linked list is either Nil or Cons({head: value, tail: list})
+cons = |x, xs| Cons({head: x, tail: xs});
+
+# folds the linked list with the accumulator and step function
+fold = |step, acc, xs| match xs {
+    Nil => acc,
+    Cons({head, tail, ..}) => fold(step, step(acc, head), tail)
+};
+
+# reverses a linked list
+reverse = |xs| fold(|acc, x| cons(x, acc), Nil, xs);
+
+# maps over the linked list a function f
+map = |f, xs| reverse(fold(|acc, x| cons(f(x), acc), Nil, xs));
+
+# filters over a linked list, only keeping elements
+# which return True in keep
+filter = |keep, xs|
+    step = |acc, x| match keep(x) {
+        True => cons(x, acc),
+        False => acc
+    };
+    reverse(fold(step, Nil, xs));
+
+
+# returns a linked list of integers from start to stop, the upper endpoint is excluded.
+range = |start, stop|
+    go = |i, acc| match lt(start, i) {
+        False => acc,
+        True =>
+            prev = sub(i, 1);
+            go(prev, cons(prev, acc))
+    };
+    go(stop, Nil);
+
+# walks/accumulates with step over all elements of a value-semantic list
+list_walk = |xs, acc, step|
+    n = len(xs);
+    go = |i, cur| if lt(i, n) then
+        match get(xs, i) {
+            Ok(v) => go(add(i, 1), step(cur, v)),
+            Err(_) => cur
+        }
+    else cur;
+    go(0, acc);
+
+# maps over all elements of a value-semantic list
+list_map = |xs, f| list_walk(xs, [], |acc, x| push(acc, f(x)));
+
+# filters and only keeps elements in a list if the keep function returns True
+list_keep_if = |xs, keep| list_walk(xs, [], |acc, x| if keep(x) then push(acc, x) else acc);
+
+# negates an integer or float, returning `-n`
+neg = overload(|n| sub(0, n), |x| fsub(0.0, x));
+
+join = overload(add, concat);
+
+# operator bindings
+(+) = overload(add, fadd);
+(-) = overload(sub, fsub);
+(*) = overload(mul, fmul);
+(/) = overload(div, fdiv);
+(%) = |x, y| sub(x, mul(div(x, y), y));
+(<) = overload(lt, flt);
+(>) = |x, y| y < x;
+(<=) = |x, y| not(y < x);
+(>=) = |x, y| not(x < y);
+(==) = equal;
+(!=) = |x, y| not(x == y);
+(&&) = |x, y| match x { True => y, False => x };
+(||) = |x, y| match x { True => x, False => y };
+
+(++) = concat;
+(::) = cons;
+(>>) = |f, g| compose(g, f);
+(>=>) = |f, g| |x| and_then(f(x), g);
+(|>) = |x, f| f(x);
