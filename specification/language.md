@@ -252,7 +252,7 @@ Literal and list matches are open-ended and always require a trailing fallback a
 
 ### Provided Types
 
-The basic set of types provided to the user by Oceanic are the primitives `Int`, `Float`, `Str`. The `Bool` type is also provided which is a union over the tags `[True, False]`.
+The basic set of types provided to the user by Oceanic are the primitives `Int` (64-bit signed), `Float` (64-bit), `Str`. The `Bool` type is also provided which is a union over the tags `[True, False]`.
 
 Lists are provided and of the type `List(a)` where `a` is some other type. 
 
@@ -502,7 +502,7 @@ The standard environment of Oceanic includes:
 
 | Primitive                      | Type                                             | Description                                                            |
 |--------------------------------|--------------------------------------------------|------------------------------------------------------------------------|
-| `add`, `sub`, `mul`, `div`     | `(Int, Int) -> Int`                              | Signed integer arithmetic                                              |
+| `add`, `sub`, `mul`, `div`     | `(Int, Int) -> Int`                              | 64-bit signed integer arithmetic                                              |
 | `lt`                           | `(Int, Int) -> Bool`                             | Integer less-than                                                      |
 | `fadd`, `fsub`, `fmul`, `fdiv` | `(Float, Float) -> Float`                        | 64-bit floating-point arithmetic                                       |
 | `flt`                          | `(Float, Float) -> Bool`                         | Float less-than                                                        |
