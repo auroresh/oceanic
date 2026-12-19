@@ -11,8 +11,10 @@
 # authors: Aurore <contact@aurore.sh>
 #
 
-main = || 
-    _ = println("Hello World!");
-    exit_with(0);
+import "src/terminal/colours.oceanic" as colours;
+
+{colour_to_code, ..} = colours;
+
+main = || println(colour_to_code(White) ++ "Hello World!");
 
 main()

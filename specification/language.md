@@ -28,7 +28,7 @@ Example:
 
 In Oceanic a normal value or type variable identifier starts with any non-uppercase Unicode alphabetic character followed by any Unicode alphanumeric characters or `_`. An example of this form is `my_variable`.
 
-Tags, type constructors and abilities (explained in a later section) start with an uppercase Unicode character followed by any Unicode alphanumeric character or `_`.  An example of this form is `Monad`.
+Tags, type constructors and abilities (explained in a later section) start with an uppercase Unicode character followed by any Unicode alphanumeric character or `_`. An example of this form is `Monad`.
 
 In certain positions the `_` identifier may be used. This discards any bindings in patterns, (ex. `{a: _}`), or marks an ommitted slot in partial type constructor applications (ex. `Outcome(_, e)`).
 
@@ -64,7 +64,15 @@ A normal floating point `Float`-type value in Oceanic is permitted in the follow
 
 ### String Literals
 
-A plain string literal may span multiple lines and begins with `"` and ends with `"`, the set of supported escape sequences in a string literal are: `\n`, `\t`, `\r`, `\"` and `\\`. 
+A plain string literal may span multiple lines and begins with `"` and ends with `"`, the set of supported escape sequences in a string literal are:
+
+- **Standard**: `\n`, `\t`, `\r`, `\e`, `\"` and `\\`
+
+- **Hexadecimal**: `\x00` through `\x7f` (2-digit ASCII hex, e.g. `\x1b`)
+
+- **Octal**: `\0` through `\177` (1-to-3-digit ASCII octal, e.g. `\033`)
+
+Hexadecimal and octal escapes above `0x7f` are rejected at parse time.
 
 Expressions are evaluated inside of curly braces `{expr}` in *format* strings, which are special strings that have `f` prepended `f"`. To use the literal `{` or `}` in these strings, use `{{` and `}}` respectively. The `expr` must evaluate to a `Str`.
 
@@ -100,11 +108,17 @@ and referenced as a first-class value via the same name as the function definiti
 | 2          | `&`, `∧`, `??`                                                                                | left (`??` right) |
 | 1          | `\|`, `∨`, `▸`, `▷`                                                                           | left              |
 
-There are also the special prefix unary operators: `-expr` for negative, and `!expr` for logical negation. The operators `a && b`, `a || b` and `a ?? b` are special short circuiting operators which only execute the second `b` element when necessary.
+There are also the special prefix unary operators: `-expr` for negative, and `!expr` for logical negation. 
+
+`!expr` desugars to `not(expr)`. Directly before a numeric literal `-` is parsed as part of the signed literal; otherwise `-expr` desugars to `neg(expr)`. 
+
+The operators `a && b`, `a || b` and `a ?? b` are special short circuiting operators which only execute the second `b` element when necessary. 
+
+`(&&)` and `(||)` may also be referenced as first-class functions from the prelude (where they are strict), whereas `(??)` is infix-only and cannot be referenced as a first-class value.
 
 ## Expressions
 
-This section details the expressions of Oceanic.
+This section details the expressions of Oceanic. Trailing commas are permitted in records, tuples, lists, call arguments, patterns, type records/unions, ability blocks and `match` blocks.
 
 ### Bindings
 
@@ -135,6 +149,14 @@ The empty record `{}` serves as the unit value in Oceanic. One can access fields
 
 A tuple is simply a record where the field names are numerical, `(a, b)` is syntatic sugar for `{ _0: a, _1: b }`. One can access the tuple fields through `pair.0`, or `pair.1` or `pair._0`. Standalone `.0` is a float though.
 
+A standalone `.field` or `._0` is a field-accessor function shorthand which desugars to `|__r| __r.field` / `|__r| __r._0`. For example: 
+
+```
+list_map(pts, ._0)
+```
+
+Since standalone `.0` is a float, tuple accessor shorthands use `._0`, `._1`, etc.
+
 A record can be updated using `{ r | x: 10 }` where `r` already contains a field of name `x`, and this produces a new record with `x` replaced.
 
 A record can have a new row added using `{ z: 3, .. r }` where `r` lacks `z`, and produces a new record extending `r` with `z`.
@@ -163,6 +185,9 @@ add = |a, b| a + b;
 
 # adds 1 to n and returns it
 inc = |n: Int| n + 1;
+
+# compact curried lambdas (desugars to |x| |y| x + y)
+curried_add = |x||y| x + y;
 ```
 
 Parameters may be any irrefutable pattern, such as `|{ x, y }| x + y`, and can optionally carry a type annotation such as `|x: Int|`, or a polymorphic witness `|f: id|`, covered under Higher-Rank Polymorphism.
@@ -230,7 +255,7 @@ The following table illustrates all the patterns in Oceanic:
 | **Integer literal** | `0`, `42`, `-1`, `0xFF`, `0b1010`                   | `match` only       |
 | **String literal**  | `"GET"`, `""`, `"line\n"`                           | `match` only       |
 
-There are no float literal patterns due to the behaviour of float equality. 
+There are no float literal patterns due to the behaviour of float equality. List patterns may contain at most one `..` / `..rest` slice segment.
 
 ### Or Patterns
 
@@ -315,7 +340,7 @@ The rules for this function are that every caller of `both` must supply a functi
 
 ### Ad-Hoc Overloading
 
-The built-in function `overload(f1, f2, ...)` combines functions whose parameter types are disjoint. Call sites select the matching branch statically or propagate a choice constraint.
+The built-in function `overload(f1, f2, ...)` combines two or more functions of the same arity whose parameter types are disjoint. Call sites select the matching branch statically or propagate a choice constraint.
 
 ```
 # dispatch across distinct record shapes
@@ -464,7 +489,7 @@ Functions using ability methods automatically abstract unresolved constraints in
 
 ## Modules
  
-As all Oceanic files are resolved down to a single expression, one can `import` other files as modules, which imports that expression. This `import` mechanism resolves pathss locally to the importing file's directory.
+As all Oceanic files are resolved down to a single expression, one can `import` other files as modules, which imports that expression. This `import` mechanism resolves pathss locally to the importing file's directory. Import statements must appear at the top-level.
 
 Each canonical module file is only loaded and evaluated once, which is hoisted into a shared binding. There are no cyclic imports permitted. `import "path.ocean" as m;` binds `m` as the module's namespace identifier, this must be of a value-form identifier. Value exports are accessed via `m.name`, while compile-time exports (type aliases, ability declarations, and impl blocks) are brought into the importer's lexical scope under the `m.` prefix:
 
@@ -490,11 +515,13 @@ Some extra notes about semantics during runtime:
 
 - All function arguments and bindings are evaluated left-to-right before substitution.
 
-- All calls in a tail-position in `match`, `if`, and bindings reuse the current stack frame and tail call to prevent stack overflow.
+- All direct tail-calls in `match`, `if`, and bindings reuse the current stack frame and tail call to prevent stack overflow.
 
 - The `equal` function provides deep value equality on `Int`, `Float`, `Str`, `List`, `{ x: y } (Record)`, and `Tag` types. Comparing closures raises a runtime error.
 
-Overflow in `add`, `sub`, `mul`, or `div` raises an error at runtime. `Int` or `Float` division by zero, negative sqrt, failed expect, and explicit `crash(msg)` also all raise errors.
+- `round` uses saturating float-to-int conversion, clamping values outside 64-bit signed `Int` range.
+
+Overflow in `add`, `sub`, `mul`, or `div`, `Int` or `Float` division by zero, negative sqrt, out-of-range byte arguments (`< 0` or `> 255`) to `chr` or `from_bytes`, failed expect, and explicit `crash(msg)` all raise errors.
 
 ### Standard Prelude
 
@@ -502,18 +529,21 @@ The standard environment of Oceanic includes:
 
 | Primitive                      | Type                                             | Description                                                            |
 |--------------------------------|--------------------------------------------------|------------------------------------------------------------------------|
-| `add`, `sub`, `mul`, `div`     | `(Int, Int) -> Int`                              | 64-bit signed integer arithmetic                                              |
+| `add`, `sub`, `mul`, `div`     | `(Int, Int) -> Int`                              | 64-bit signed integer arithmetic                                       |
 | `lt`                           | `(Int, Int) -> Bool`                             | Integer less-than                                                      |
 | `fadd`, `fsub`, `fmul`, `fdiv` | `(Float, Float) -> Float`                        | 64-bit floating-point arithmetic                                       |
 | `flt`                          | `(Float, Float) -> Bool`                         | Float less-than                                                        |
 | `sqrt`, `sin`, `cos`           | `Float -> Float`                                 | Math functions (`sqrt` errors on `< 0.0`)                              |
 | `to_float`                     | `Int -> Float`                                   | Convert `Int` to `Float`                                               |
-| `round`                        | `Float -> Int`                                   | Round `Float` to nearest `Int`                                         |
+| `round`                        | `Float -> Int`                                   | Round `Float` to nearest `Int` (saturating)                            |
 | `text`                         | `Int -> Str`                                     | Format `Int` as decimal string                                         |
 | `ftext`                        | `Float -> Str`                                   | Format `Float` as string                                               |
 | `concat`                       | `(Str, Str) -> Str`                              | Concatenate two strings                                                |
 | `same`                         | `(Str, Str) -> Bool`                             | String equality                                                        |
 | `uncons`                       | `Str -> [Empty, Next({ head: Str, tail: Str })]` | Peel first UTF-8 char from a string                                    |
+| `bytes`                        | `Str -> List(Int)`                               | Return raw byte values (`0..=255`) of a string                         |
+| `chr`                          | `Int -> Str`                                     | Convert a byte (`0..=255`) into a 1-byte string                        |
+| `from_bytes`                   | `List(Int) -> Str`                               | Construct a string from byte values (`0..=255`)                        |
 | `equal`                        | `(a, a) -> Bool`                                 | Deep structural equality                                               |
 | `inspect`                      | `a -> Str`                                       | Render any value to its display representation                         |
 | `dbg`                          | `a -> a`                                         | Print `[dbg] <value>` to stderr and return value unchanged             |

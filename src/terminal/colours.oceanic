@@ -1,0 +1,35 @@
+#
+# terminal.colours.oceanic
+# ============================================
+# This contains all of the helper functions for colours
+# on terminal output
+#
+
+# ANSI helpers
+reset = "\\033[0m";
+
+# converts a colour tag to a code by name
+colour_to_code = |colour| match colour {
+    Black         =>  "\033[30m",
+    Red           =>  "\033[31m",
+    Green         =>  "\033[32m",
+    Yellow        =>  "\033[33m",
+    Blue          =>  "\033[34m",
+    Magenta       =>  "\033[35m",
+    Cyan          =>  "\033[36m",
+    White         =>  "\033[37m",
+    BrightBlack   =>  "\033[30m",
+    BrightRed     =>  "\033[31m",
+    BrightGreen   =>  "\033[32m",
+    BrightYellow  =>  "\033[33m",
+    BrightBlue    =>  "\033[34m",
+    BrightMagenta =>  "\033[35m",
+    BrightCyan    =>  "\033[36m",
+    BrightWhite   =>  "\033[37m"
+};
+
+# 
+
+{
+    colour_to_code,
+}
