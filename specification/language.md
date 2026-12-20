@@ -180,6 +180,9 @@ Lists are homogenous, immutable sequences of values of the type `List(a)`. An ex
 Functions in Oceanic are anonymous lambdas written with pipe-delimited parameters:
 
 ```
+# zero-parameter lambda
+answer_to_life_the_universe_and_everything = || 42;
+
 # adds a and b together
 add = |a, b| a + b;
 
