@@ -159,7 +159,11 @@ Since standalone `.0` is a float, tuple accessor shorthands use `._0`, `._1`, et
 
 A record can be updated using `{ r | x: 10 }` where `r` already contains a field of name `x`, and this produces a new record with `x` replaced.
 
-A record can have a new row added using `{ z: 3, .. r }` where `r` lacks `z`, and produces a new record extending `r` with `z`.
+A record can have a new row added using `{ z: 3, ..r }` where `r` lacks `z`, and produces a new record extending `r` with `z`. This can occur in any position, such as leading `{ ..r, z: 3 }`, middle `{ x: 3, ..r, y: 2 }` or trailing (above).
+
+Multiple records can also be spread into a single record literal, e.g `{ ..a, ..b, c: 3 }` provided all spreads except at most **one** resolve into a statically known closed record type at the spread/merge location. 
+
+Tuples do not support spread syntax like above (use lists!).
 
 ### Tags
 
@@ -173,7 +177,19 @@ Or multiple payloads such as: `Rect(3.0, 4.0)`. This desugars to a tuple of the 
 
 ### Lists
 
-Lists are homogenous, immutable sequences of values of the type `List(a)`. An example of a list of `[1, 2, 3, 4]`. 
+Lists are homogenous, immutable sequences of values of the type `List(a)`. An example of a list of `[1, 2, 3, 4]`. List literals also support the spread syntax `..expr` in any position, with multiple spreads allowed.
+
+For example:
+
+```
+xs = [2, 3];
+ys = [5, 6];
+combined = [1, ..xs, 4, ..ys, 7];
+
+expect combined == [1, 2, 3, 4, 5, 6, 7];
+```
+
+Every spread expression must have type `List(a)` matching the same type of every element in the list.
 
 ### Lambdas
 
@@ -268,13 +284,21 @@ An *or* pattern matches if any alternative succeeds, such as `1 | 2 | 3 => "smal
 
 Patterns can also be guarded, which will only match if the guard succeeds, this is of the form: `pat if cond => body`, the `cond` expression must evaluate to a value of type `Bool`. This is in the scope of `pat`'s bindings.
 
-### Exhaustiveness
+### Exhaustiveness & Redundancy
 
-Tag matches without a fallback close the matched union to the exact set of unguarded, irrefutable matched tags, any missing or unexpected tags will cause a type error.
+Every `match` expression is checked after type inference for exhaustiveness. All unguarded arms, by expanding or-patterns into separate rows must cover every value of the inferred type of the value being `match`-ed against. Guarded arms never contribute to exhaustiveness because their guard may fail at runtime.
 
-Tag matches with a fallback `other => ... or _ => ...` keep the matched union open and narrow `other`'s type by subtracting every tag that was handled by an unguarded, irrefutable arm. Guarded arms and refutable patterns do not subtract the tag.
+Any arm that is completely shadowed by earlier unguarded arms is rejected as unreachable code.
 
-Literal and list matches are open-ended and always require a trailing fallback arm.
+This exhaustiveness applies to:
+
+- **Tag unions**: Without a fallback, a tag match closes the tested values's union to the matched tags. With a fallback, such as with `other => ...` or `_ => ...`, the union stays open and other drops tags handled by unguarded, irrefutable arms for `other`. Closed nested unions are checked exhaustively such as `[Ok(Bool), Err(Int)]`, but open rows such as `[A, ..r]` require a fallback.
+
+- **Records & tuples**: Checked structurally across all mentioned fields, omitted fields in `{ x, .. }` act as `_`. There is no fallback needed once all combinations are covered.
+
+- **Lists**: Matches with a slice pattern `[pre..., ..rest, post...]` are checked across exact lengths and the tail, so e.g. `[]` + `[_, ..rest]` is exhaustive without a fallback. Exact-only list matches require a fallback.
+
+- **Infinite types**: `Int`, `Str`, `Float`, `functions`, open tag rows, and unresolved type variables always require a wildcard or fallback arm.
 
 ## Types
 
@@ -556,6 +580,7 @@ The standard environment of Oceanic includes:
 | `push`                         | `(List(a), a) -> List(a)`                        | Return new list with element appended                                  |
 | `join_list`                    | `(List(a), List(a)) -> List(a)`                  | Concatenate two lists                                                  |
 | `slice`                        | `(List(a), Int, Int) -> List(a)`                 | Returns a sub-list of values between `[start, stop)` clamped to bounds |
+| `argv`                         | `() -> List(Str)`                                | Command-line arguments passed to the process (including `argv[0]`)     |
 
 The standard prelude included in all files contains:
 
