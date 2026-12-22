@@ -5,11 +5,16 @@
 # on terminal output
 #
 
-# ANSI helpers
-reset = "\\033[0m";
+# ANSI Font Effects
+
+reset = "\033[0m";
+bold = "\033[1m";
+dim = "\033[2m";
+underline = "\033[4m";
 
 # converts a colour tag to a code by name
-colour_to_code = |colour| match colour {
+# for styling some text with
+colour_code = |colour| match colour {
     Black         =>  "\033[30m",
     Red           =>  "\033[31m",
     Green         =>  "\033[32m",
@@ -18,18 +23,28 @@ colour_to_code = |colour| match colour {
     Magenta       =>  "\033[35m",
     Cyan          =>  "\033[36m",
     White         =>  "\033[37m",
-    BrightBlack   =>  "\033[30m",
-    BrightRed     =>  "\033[31m",
-    BrightGreen   =>  "\033[32m",
-    BrightYellow  =>  "\033[33m",
-    BrightBlue    =>  "\033[34m",
-    BrightMagenta =>  "\033[35m",
-    BrightCyan    =>  "\033[36m",
-    BrightWhite   =>  "\033[37m"
+    BrightBlack   =>  "\033[90m",
+    BrightRed     =>  "\033[91m",
+    BrightGreen   =>  "\033[92m",
+    BrightYellow  =>  "\033[93m",
+    BrightBlue    =>  "\033[94m",
+    BrightMagenta =>  "\033[95m",
+    BrightCyan    =>  "\033[96m",
+    BrightWhite   =>  "\033[97m"
 };
 
-# 
+# Formats some text with `style`'s
+with_style = |text, style| match style {
+    Cons({head, tail}) => 
+        head_styled = with_style(text, head);
+        with_style(head_styled, tail),
+    Bold => f"{bold}{text}{reset}",
+    Colour(colour) => f"{colour_code(colour)}{text}{reset}",
+    Underline => f"{underline}{text}{reset}",
+    Dim => f"{dim}{text}{reset}",
+    Nil => f"{text}{reset}"
+};
 
 {
-    colour_to_code,
+    with_style,
 }
