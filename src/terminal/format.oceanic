@@ -6,43 +6,15 @@
 #
 
 import "colours.oceanic" as colours;
+import "../lib/strings.oceanic" as strings;
 
 {
     with_style, ..
 } = colours;
 
-# splits a string by new lines
-split_string = |string|
-    add_to_out = |partial_string, acc| match uncons(partial_string) {
-        Empty => acc,
-        Next({ head, tail }) => 
-            if head == "\n" then                         
-                updated_acc = push(acc, "");
-                add_to_out(tail, updated_acc)
-            else 
-                to_append_str = get(acc, len(acc) - 1);
-                appended_str = match to_append_str {
-                    Ok(str) => str ++ head,
-                    _ => crash("expect acc to have at least 1 element"),
-                };
-
-                add_to_out(
-                    tail,
-                    push(slice(acc, 0, len(acc) - 1), appended_str)
-                )
-    };
-
-    add_to_out(string, [""]);
-
-# joins a list of string back together
-join_string = |string_list, delim| match string_list {
-    [] => "",
-    [head, ..tail] => list_walk(
-        tail,
-        head,
-        |acc, message| f"{acc}{delim}{message}"
-    ),
-};
+{
+    join_string, split_string, repeat_string, ..
+} = strings;
 
 # wraps a message in fancy indented section
 wrap_message = |message, cap, wall| 
@@ -116,17 +88,6 @@ point_to_parts = |parts, message, style| match parts {
             { line: None, contents: with_style("--# " ++ message, style) }
         ]
 };
-
-repeat_string = |str, n|
-    # create n elems up
-    list_str = fold(
-        push, 
-        [], 
-        map(|_| str, range( 0, n))
-    );
-
-    # join together for repeated final str
-    join_string(list_str, "");
 
 # wraps line, at some column/s in the line
 # with a message
@@ -219,7 +180,7 @@ draw_lines_box = |lines, location_message, box_style, lines_text_style, box_padd
 
 # turns a source with a span and message into a concrete
 # error message "box" for drawing!
-draw_error_message_box = |source, span, source_file, error, message, box_style, box_padding, lines_text_style, error_kind_style, message_style, source_file_style|
+draw_error_message_box = |source, span, source_file, error, message, help, box_style, box_padding, lines_text_style, error_kind_style, message_style, source_file_style, help_style|
     { start_line, start_col, end_line, end_col } = span;
 
     # we index into lines from 0, even though lines really start from one
@@ -277,6 +238,12 @@ draw_error_message_box = |source, span, source_file, error, message, box_style, 
         Err(_) => []
     };
 
+    # optional help below error box
+    help_text = match help {
+        None => "",
+        Help(text) =>  with_style("\n  » help: ", help_style) ++ f"{text}\n"
+    };
+
     # shove in a box now
     with_style("  × error: ", error_kind_style) ++ f"{error}\n" ++ draw_lines_box(
         [..prior_line, ..centre_contents, ..post_line],
@@ -284,29 +251,31 @@ draw_error_message_box = |source, span, source_file, error, message, box_style, 
         box_style, 
         lines_text_style,
         "   " ++ box_padding
-    );
+    ) ++ help_text;
    
 # draw error message box with some default Oceanic themed styles built-in
-draw_error_message_box_default = |source, span, source_file, error, message| 
+draw_error_message_box_default = |source, span, source_file, error, message, help| 
     draw_error_message_box(
         source,
         span,
         source_file,
         with_style(error, Colour(White)),
         message,
+        help,
         Colour(Blue),
         " ",
         Dim,
         Colour(Red) :: Bold,
         Colour(BrightRed) :: Bold,
-        Colour(BrightBlue) :: Underline
+        Colour(BrightBlue) :: Underline,
+        Colour(Cyan) :: Bold
     );
 
 # draw all errors out
 format_errors = |errors, kind, kind_style|
     all_errors = list_walk(errors, "", |acc, error| 
-        { source, span, source_file, error, message } = error;
-        acc ++ "\n\n" ++ draw_error_message_box_default(source, span, source_file, error, message) 
+        { source, span, source_file, error, message, help } = error;
+        acc ++ "\n\n" ++ draw_error_message_box_default(source, span, source_file, error, message, help)
     );
 
     header = with_style(kind, kind_style);

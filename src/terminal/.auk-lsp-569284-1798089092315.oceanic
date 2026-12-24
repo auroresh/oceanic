@@ -1,0 +1,293 @@
+#
+# cli.format.oceanic
+# ============================================
+# This holds the formatting for all the terminal interactions
+# and all kinds of interactions in the terminal.
+#
+
+import "colours.oceanic" as colours;
+import "../lib/strings.oceanic" as strings;
+
+{
+    with_style, ..
+} = colours;
+
+{
+    join_string, split_string, repeat_string, ..
+} = strings;
+
+# wraps a message in fancy indented section
+wrap_message = |message, cap, wall| 
+    if message == "" then ""
+    else
+        # indent the message by 2 spaces to make way for below content
+        split_message = split_string(message);
+        indented_message = list_map(
+            split_message, 
+            |line| "  " ++ line
+        );
+
+        # wrap message fancily up
+        cap = "  " ++ cap;
+        wrapped_message = match indented_message {
+            [head, ..middle, tail] => 
+                lined_middle = list_map(
+                    middle,
+                    |line| "  " ++ wall ++ line
+                );
+
+                [cap ++ head, ..lined_middle, cap ++ tail],
+
+            [] => [],
+            [head] =>  [cap ++ head],
+        };
+
+        # join back together
+        join_string(wrapped_message, "\n");
+
+# formats a normal compiler output message
+#   message: the compiler message
+#   kind: the "kind"/identifier/type of this message
+#   kind_style: the colour that the kind should have
+format_message = |message, kind, kind_style| 
+    # header content of the message
+    header = f"{with_style(kind, kind_style)}\n\n";
+    header ++ message ++ "\n\n";
+
+
+# wraps "parts" (some text) in a message,
+# this points to it as arrows in a left-section
+point_to_parts = |parts, message, style| match parts {
+    [head] => 
+        { line, contents } = head;
+        [
+            { line, contents:       f"{with_style("+->", style)}   {contents}" },
+            { line: None, contents: f"{with_style("|", style)}  " },
+            { line: None, contents:    with_style("+--# " ++ message, style) }
+        ],
+    [head, ..rest, tail] =>
+        { line: head_line, contents: head_contents } = head;
+        { line: end_line, contents: tail_contents } = tail;
+
+        mapped_middle = list_map(
+            rest,
+            |middle_line| 
+                { line, contents } = middle_line;
+                { line, contents: f"{with_style("|", style)}    {contents}"}
+        );
+
+        [
+            { line: head_line, contents:       f"{with_style("+->", style)}   {head_contents}" },
+            ..mapped_middle,
+            { line: end_line, contents:        f"{with_style("|->", style)}   {tail_contents}" },
+            { line: None, contents:            f"{with_style("|", style)}  " },
+            { line: None, contents:               with_style("+--# " ++ message, style) }
+        ],
+    [] => 
+        [
+            { line: None, contents: with_style("--# " ++ message, style) }
+        ]
+};
+
+# wraps line, at some column/s in the line
+# with a message
+point_to_column = |line, points, message, style| match points {
+    Column(column) => 
+        spaces = repeat_string(" ", column);
+        [
+            line,
+            { line: None, contents: spaces ++ with_style("A", style) },
+            { line: None, contents: spaces ++ with_style(f"|", style) },
+            { line: None, contents: spaces ++ with_style(f"+--# " ++ message, style) }
+        ],
+
+    Columns(left, right) =>
+        if left == right then 
+            point_to_column(line, Column(left), message, style)
+        else
+            # repeat n spaces to get to left
+            spaces = repeat_string(" ", left);
+
+            # point bits
+            amount = right - left;
+
+            # find middle for text insertion point
+            middle = round((to_float(left) + to_float(right)) / 2.0);
+            insertion_spaces = repeat_string(" ", middle - left - 1);
+
+            point_bits = repeat_string("=", amount);
+            
+            [
+                line,
+                { line: None, contents: spaces ++ with_style(point_bits, style) },
+                { line: None, contents: spaces ++ insertion_spaces ++ with_style(f"| ", style) },
+                { line: None, contents: spaces ++ insertion_spaces ++ with_style(f"+--# " ++ message, style) }
+            ],
+};
+
+# draws the full box over lines
+# this takes string markers for line markers instead to permit
+# any markers on the left rather thna only int linle markers
+draw_lines_box = |lines, location_message, box_style, lines_text_style, box_padding| 
+
+    # find maximum line number so that we can indent properly
+    max_lines = list_walk(
+        lines,
+        0,
+        |max, curr|
+            { line, .. } = curr;
+            match line {
+                Line(line) => 
+                    if line > max then 
+                        line
+                    else
+                        max,
+                None => max
+            }
+    );
+
+    # lines must be numbers, which raw byte
+    # values cover all of the ascii table so we can just get len like this
+    indent = len(bytes(text(max_lines)));
+    full_indent_padding = repeat_string(" ", indent);
+
+    # properly indent footer/header with colouring
+    header = with_style(f"{box_padding}{full_indent_padding} +=[", box_style) ++ 
+                location_message ++ 
+                with_style(f"]\n{box_padding}{full_indent_padding} |  \n", box_style);
+
+    footer = with_style(f"{box_padding}{full_indent_padding} |\n{box_padding}{full_indent_padding} +--==--*\n", box_style);
+
+    box_lines = list_walk(
+        lines,
+        "",
+        |box, line| 
+            { line, contents } = line;
+            line_text = match line {
+                Line(line) => text(line),
+                None => ""
+            };
+
+            # ensure we get same starting point for all box lines
+            curr_text_len = len(bytes(line_text));
+            padding = repeat_string(" ", indent - curr_text_len);
+
+            box ++ box_padding ++  padding ++ with_style(line_text, lines_text_style) ++ with_style(" |  ", box_style) ++ contents ++ "\n"
+    );
+
+
+   header ++ box_lines ++ footer;
+
+# turns a source with a span and message into a concrete
+# error message "box" for drawing!
+draw_error_message_box = |source, span, source_file, error, message, help, box_style, box_padding, lines_text_style, error_kind_style, message_style, source_file_style, help_style|
+    { start_line, start_col, end_line, end_col } = span;
+
+    # we index into lines from 0, even though lines really start from one
+    line_offset = 1;
+    col_offset = 1;
+
+    # format using point_to_column because we are on the same line
+    split_source = split_string(source);
+    raw_lines = slice(split_source, start_line, end_line + line_offset);
+
+    # add line numbers for box displaying purposes
+    add_line_numbers = |xs, lines, cur_no| match lines {
+        [head, ..rest] => 
+            cur_xs =  push(xs, { line: Line(cur_no), contents: head });
+            add_line_numbers(cur_xs, rest, cur_no + line_offset),
+        [] => xs
+    };
+
+    lines = add_line_numbers([], raw_lines, start_line + line_offset);
+
+    # extract the real pointed to contents first
+    centre_contents = if start_line == end_line then
+            # format using point_to_column because we are on the same line
+            # we just have to determine if this is a single element or multiple
+            match lines {
+                [pointed_to_line] => 
+                    column_point = if start_col == end_col then
+                        Column(start_col)
+                    else
+                        Columns(start_col, end_col);
+                    
+                    point_to_column(pointed_to_line, column_point, message, message_style),
+
+                # we should have a line, else span falls outside of source contents, but we cant guarantee this
+                # without depedenent types so whatever
+                _ => [{ line: None, contents: with_style("failed to extract line from source", Colour(BrightRed) :: Dim ) }]
+            }
+        else
+            # format using point_to_parts now
+            point_to_parts(lines, message, message_style);
+        
+    # grab prior and post line if necessary for extra context
+    prior_line = match get(split_source, start_line - 1) {
+        Ok(prior_line) => [
+            { line: Line(start_line), contents: prior_line }
+        ],
+        Err(_) => []
+    };
+
+    post_line = match get(split_source, end_line + 2) {
+        Ok(post_line) => [
+            { line: None, contents: "" },
+            { line: Line(end_line + 2), contents: post_line }
+        ],
+        Err(_) => []
+    };
+
+    # optional help below error box
+    help_text = match help {
+        None => "",
+        Help(text) =>  with_style("\n  » help: ", help_style) ++ f"{text}\n"
+    };
+
+    # shove in a box now
+    with_style("  × error: ", error_kind_style) ++ f"{error}\n" ++ draw_lines_box(
+        [..prior_line, ..centre_contents, ..post_line],
+        with_style(f"{source_file}:{text(start_line + line_offset)}:{text(start_col + col_offset)}", source_file_style),
+        box_style, 
+        lines_text_style,
+        "   " ++ box_padding
+    ) ++ help_text;
+   
+# draw error message box with some default Oceanic themed styles built-in
+draw_error_message_box_default = |source, span, source_file, error, message, help| 
+    draw_error_message_box(
+        source,
+        span,
+        source_file,
+        with_style(error, Colour(White)),
+        message,
+        help,
+        Colour(Blue),
+        " ",
+        Dim,
+        Colour(Red) :: Bold,
+        Colour(BrightRed) :: Bold,
+        Colour(BrightBlue) :: Underline,
+        Colour(Cyan) :: Bold
+    );
+
+# draw all errors out
+format_errors = |errors, kind, kind_style|
+    all_errors = list_walk(errors, "", |acc, error| 
+        { source, span, source_file, error, message, help } = error;
+        acc ++ "\n\n" ++ draw_error_message_box_default(source, span, source_file, error, message, help)
+    );
+
+    header = with_style(kind, kind_style);
+    header ++ all_errors;
+
+# normal left border wrap message
+left_border_message = |message, border_style|
+    wrap_message(message, with_style("*", border_style), with_style("|", border_style));
+
+{
+    format_errors,
+    with_style,
+    left_border_message,
+    format_message
+}

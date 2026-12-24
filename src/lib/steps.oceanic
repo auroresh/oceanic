@@ -1,0 +1,25 @@
+#
+# lib.steps.oceanic
+# ============================================
+# This holds a bunch of sequencing related functions
+# for more imperative-like flow when required
+
+# returns the first "returnful" step.
+#
+# handles Err/Ok, so the return values must be wrapped in Ok to indicate success, Err
+# for failure or Continue to continue to the next step
+first_return = |steps, fallback| match steps {
+    [] => fallback,
+    [step, ..rest] => match step() {
+        Return(value) => Ok(value),
+        Err(err) => Err(err),
+        Continue => first_return(rest, fallback),
+    },
+};
+
+return = |value| Return(value);
+
+{
+    return,
+    first_return
+}

@@ -1,0 +1,65 @@
+#
+# lib.strings.oceanic
+# ============================================
+# This holds a bunch of string related utility functions
+# for use throughout the oceanic compiler
+#
+
+# splits a string by new lines
+split_string = |string|
+    add_to_out = |partial_string, acc| match uncons(partial_string) {
+        Empty => acc,
+        Next({ head, tail }) => 
+            if head == "\n" then                         
+                updated_acc = push(acc, "");
+                add_to_out(tail, updated_acc)
+            else 
+                to_append_str = get(acc, len(acc) - 1);
+                appended_str = match to_append_str {
+                    Ok(str) => str ++ head,
+                    _ => crash("expect acc to have at least 1 element"),
+                };
+
+                add_to_out(
+                    tail,
+                    push(slice(acc, 0, len(acc) - 1), appended_str)
+                )
+    };
+
+    add_to_out(string, [""]);
+
+# joins a list of string back together
+join_string = |string_list, delim| match string_list {
+    [] => "",
+    [head, ..tail] => list_walk(
+        tail,
+        head,
+        |acc, message| f"{acc}{delim}{message}"
+    ),
+};
+
+# repeats a str n times into a bigger str
+repeat_string = |str, n|
+    # create n elems up
+    list_str = fold(
+        push, 
+        [], 
+        map(|_| str, range( 0, n))
+    );
+
+    # join together for repeated final str
+    join_string(list_str, "");
+
+# returns a boolean dictating whether a string starts
+# with some sequence of characters or not
+starts_with = |str, test|
+    test_bytes = bytes(test);
+    str_bytes = bytes(str);
+    slice(str_bytes, 0, len(test_bytes)) == test_bytes;
+
+{
+    join_string,
+    split_string,
+    repeat_string,
+    starts_with
+}
