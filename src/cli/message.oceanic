@@ -23,7 +23,7 @@ f"{with_style("usage:", Colour(Blue) :: Bold)} {with_style("oceanic", Colour(Bri
   {with_style("default", Colour(BrightWhite))}                        Compile Oceanic file into executable binary
 
 {with_style("options:", Colour(Blue) :: Bold)}
-  {with_style("--platform", Colour(BrightWhite))} {with_style("<file>", Colour(Cyan))}              Platform C/header/object/library file(s) (repeatable)
+  {with_style("--platform", Colour(BrightWhite))} {with_style("<file>", Colour(Cyan))}              Platform C/header/object/library file (repeatable)
   {with_style("--cc", Colour(BrightWhite))} {with_style("<compiler>", Colour(Cyan))}                C compiler / link driver (default: OCEAN_CC, CC, cc, clang, gcc)
   {with_style("--llc", Colour(BrightWhite))} {with_style("<tool>", Colour(Cyan))}                   LLVM IR compiler (default: OCEAN_LLC, llc, clang, llc-21)
   {with_style("--linker", Colour(BrightWhite))} {with_style("<name>", Colour(Cyan))}                Linker passed via -fuse-ld=<name> (default: OCEAN_LINKER)

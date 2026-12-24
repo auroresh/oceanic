@@ -61,7 +61,7 @@ parse_args = ||
             Err(InvalidTool(tool));
 
     # test whether a tool is valid and exists in reality
-    tool_exists = |tool| True;
+    tool_exists = |tool| exec_cmd(tool, ["--version"], True) == 0;
     tool_valid = wrapped_test(tool_exists);
 
     # process all of the different arg states for cc/llc to get
@@ -119,7 +119,6 @@ parse_args = ||
 
     # completed arg_state with everything resolved
     Ok({ arg_state | cc: Tool(cc_state), llc: Tool(llc_state), linker: linker_state });
-
 
 {
     parse_args
