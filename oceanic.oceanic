@@ -11,13 +11,38 @@
 # authors: Aurore <contact@aurore.sh>
 #
 
-import "src/cli/message.oceanic" as message;
 import "src/cli/commands.oceanic" as commands;
+import "src/errors/format.oceanic" as error_format;
+import "src/cli/message.oceanic" as messages;
 
-import "src/terminal/format.oceanic" as format;
+{
+    format_cli_error
+} = error_format;
+
+{
+    help, ..
+} = messages;
 
 main = || 
-    commands.parse_args();
+    cli_arguments = match commands.parse_args() {
+        Ok(arg_state) => arg_state,
+        Err(error) => 
+            _ = println(format_cli_error(error));
+            exit_with(1),
+    };
+
+    # handle different modes of the oceanic compiler, mainly
+    # help - display help/usage text
+    # types - display types text
+    # default - compile
+    match cli_arguments.mode {
+        Help =>             
+            _ = println(help);
+            exit_with(1),
+            
+        _ => exit_with(1)
+    };
+    
 
 {
     run_main: main(),

@@ -9,7 +9,7 @@ import "../lib/strings.oceanic" as strings;
 import "../lib/steps.oceanic" as steps;
 
 {
-    starts_with, ..
+    starts_with, prefix_string_lines, ..
 } = strings;
 
 {
@@ -36,9 +36,10 @@ parse_args = ||
 
     # parse all the arguments into an arg state
     parse_arg_state = |arg_state, cur_args| match cur_args {
-        # types mode
+        # modes
         ["--types", ..rest] => parse_arg_state({ arg_state | mode: Types }, rest),
-        
+        ["--help", ..rest] => parse_arg_state({ arg_state | mode: Help }, rest),
+
         # platform config
         ["--platform", platform, ..rest] => parse_arg_state( { arg_state | platform: push(arg_state.platform, platform) }, rest),
 
@@ -52,17 +53,28 @@ parse_args = ||
     };
 
     arg_state = parse_arg_state(initial_arg_state, args);
-    
-    # tests if a tool succeeds and returns Tool(tool), otherwise Err(InvalidTool(tool))
-    wrapped_test = |test||tool|
-        if test(tool) then
-            Ok(tool)
-        else
-            Err(InvalidTool(tool));
 
     # test whether a tool is valid and exists in reality
-    tool_exists = |tool| exec_cmd(tool, ["--version"], True) == 0;
-    tool_valid = wrapped_test(tool_exists);
+    tool_valid = |tool|
+        # grab output for better error message
+        { code, stdout, stderr } = exec_cmd_output(tool, ["--version"]);
+        if code == 0 then
+            Ok(tool)
+        else
+            stdout_text = if stdout == "" then
+                    ""
+                else
+                    "stdout: \n" ++ 
+                    prefix_string_lines(stdout, "  ");
+                    
+            stderr_text = if stderr == "" then
+                    ""
+                else
+                    "stderr: \n" ++ 
+                    prefix_string_lines(stderr, "  ");
+                    
+
+            Err(InvalidTool(tool,  stdout_text ++ stderr_text));
 
     # process all of the different arg states for cc/llc to get
     # concrete tool we know is fine

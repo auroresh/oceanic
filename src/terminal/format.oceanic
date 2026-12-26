@@ -1,7 +1,7 @@
 #
 # cli.format.oceanic
 # ============================================
-# This holds the formatting for all the terminal interactions
+# This holds the general formatting for all the terminal interactions
 # and all kinds of interactions in the terminal.
 #
 
@@ -13,7 +13,7 @@ import "../lib/strings.oceanic" as strings;
 } = colours;
 
 {
-    join_string, split_string, repeat_string, ..
+    join_string, split_string, repeat_string, prefix_string_lines, ..
 } = strings;
 
 # wraps a message in fancy indented section
@@ -21,10 +21,8 @@ wrap_message = |message, cap, wall|
     if message == "" then ""
     else
         # indent the message by 2 spaces to make way for below content
-        split_message = split_string(message);
-        indented_message = list_map(
-            split_message, 
-            |line| "  " ++ line
+        indented_message = split_string(
+            prefix_string_lines(message, "  ")
         );
 
         # wrap message fancily up
@@ -52,7 +50,7 @@ wrap_message = |message, cap, wall|
 format_message = |message, kind, kind_style| 
     # header content of the message
     header = f"{with_style(kind, kind_style)}\n\n";
-    header ++ message ++ "\n\n";
+    header ++ message;
 
 
 # wraps "parts" (some text) in a message,
@@ -178,6 +176,14 @@ draw_lines_box = |lines, location_message, box_style, lines_text_style, box_padd
 
    header ++ box_lines ++ footer;
 
+# generic "error" message format
+format_error = |message, error_style|
+    with_style("  × error: ", error_style) ++ f"{message}\n";
+
+# generic "help" message format
+format_help = |message, help_style|
+    with_style("\n  » help: ", help_style) ++ f"{message}\n";
+
 # turns a source with a span and message into a concrete
 # error message "box" for drawing!
 draw_error_message_box = |source, span, source_file, error, message, help, box_style, box_padding, lines_text_style, error_kind_style, message_style, source_file_style, help_style|
@@ -241,11 +247,11 @@ draw_error_message_box = |source, span, source_file, error, message, help, box_s
     # optional help below error box
     help_text = match help {
         None => "",
-        Help(text) =>  with_style("\n  » help: ", help_style) ++ f"{text}\n"
+        Help(text) =>  format_help(text, help_style)
     };
 
     # shove in a box now
-    with_style("  × error: ", error_kind_style) ++ f"{error}\n" ++ draw_lines_box(
+    format_error(message, error_kind_style) ++ draw_lines_box(
         [..prior_line, ..centre_contents, ..post_line],
         with_style(f"{source_file}:{text(start_line + line_offset)}:{text(start_col + col_offset)}", source_file_style),
         box_style, 
@@ -285,9 +291,17 @@ format_errors = |errors, kind, kind_style|
 left_border_message = |message, border_style|
     wrap_message(message, with_style("*", border_style), with_style("|", border_style));
 
+# error left border wrap message
+err_border_message = |message|
+    wrap_message(message, with_style("×", Colour(Red)), with_style("|", Colour(Red)));
+
+
 {
     format_errors,
     with_style,
     left_border_message,
-    format_message
+    format_message,
+    err_border_message,
+    format_error,
+    format_help
 }

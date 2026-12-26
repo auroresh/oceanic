@@ -1,0 +1,65 @@
+#
+# errors.format.oceanic
+# ============================================
+# This holds the formatting for all the specific different
+# errors throughout oceanic (as opposed to generic in terminal/format)
+#
+
+import "../terminal/colours.oceanic" as colours;
+import "../terminal/format.oceanic" as format;
+import "../lib/strings.oceanic" as strings;
+
+{
+  format_message, err_border_message, format_error, format_help, ..
+} = format;
+
+{
+    with_style, ..
+} = colours;
+
+{
+    prefix_string_lines, ..
+} = strings;
+
+format_tool_error = |flag, err| 
+    # output block text if theres output from the tool
+    make_output_block = |starting_message, output|
+            if output == "" then 
+                f"{starting_message}. the tool did not return any output/was not a valid command." 
+            else 
+                f"{starting_message}. the tool outputted: \n\n" ++ 
+                prefix_string_lines(err_border_message(output), "  ");
+
+    match err {
+        NoValidToolFound => ", could not find a working tool for " ++ with_style(flag, Colour(Cyan)) ++ " on PATH.\npass " ++ with_style(flag, Colour(Cyan)) ++ " <tool> or set the corresponding environment variable.",
+
+        FromExplicitArgument(InvalidTool(tool, output)) =>
+            # base message, add on output if exists
+            starting_message = f", invalid tool " ++ with_style(tool, Colour(Yellow)) ++ " passed via " ++ with_style(flag, Colour(Cyan));
+            make_output_block(starting_message, output),
+
+        FromEnvVar(env_name, InvalidTool(tool, output)) =>
+            # base message, add on output if exists
+            starting_message = f", invalid tool " ++ with_style(tool, Colour(Yellow)) ++ " passed from environment variable " ++ with_style(env_name, Colour(Green));
+            make_output_block(starting_message, output),
+    };
+
+format_cli_error = |err| 
+    message = match err {
+        WhileTestingLLC(inner) => 
+            with_style("the supplied " ++ with_style("llc", Colour(Cyan)) ++ " binary failed testing", Colour(BrightWhite)) 
+                ++ format_tool_error("--llc", inner),
+        WhileTestingLinker(inner) => 
+            with_style("the supplied " ++ with_style("linker", Colour(Cyan)) ++ " binary failed testing", Colour(BrightWhite))
+                ++ format_tool_error("--linker", inner),
+        WhileTestingCC(inner) => 
+            with_style("the supplied " ++ with_style("cc", Colour(Cyan)) ++ " binary failed testing", Colour(BrightWhite))
+                ++ format_tool_error("--cc", inner)
+    } ++ "\n" ++
+    format_help(with_style("view usage instructions using the " ++ with_style("--help", Colour(Cyan)) ++ " flag.", Colour(BrightWhite)), Colour(Cyan) :: Bold);
+
+    format_message(format_error(message, Colour(BrightRed)), "oceanic::cli_args_error", Colour(BrightRed) :: Bold);
+
+{
+    format_cli_error
+}

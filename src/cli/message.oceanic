@@ -7,6 +7,9 @@
 import "../terminal/colours.oceanic" as colours;
 import "../terminal/format.oceanic" as format;
 
+{
+  format_message, left_border_message, ..
+} = format;
 
 {
     with_style, ..
@@ -30,5 +33,5 @@ f"{with_style("usage:", Colour(Blue) :: Bold)} {with_style("oceanic", Colour(Bri
   {with_style("--link-arg", Colour(BrightWhite))} {with_style("<arg>", Colour(Cyan))}               Extra argument forwarded to the linker (repeatable)";
 
 {
-    help: format.format_message(format.left_border_message(help, Colour(BrightBlue)), "oceanic::help", Colour(BrightBlue))
+    help: format_message(left_border_message(help, Colour(BrightBlue)), "oceanic::help", Colour(BrightBlue))
 }

@@ -38,6 +38,18 @@ join_string = |string_list, delim| match string_list {
     ),
 };
 
+# prefixes a string on each line with some supplied prefix 
+prefix_string_lines = |string, prefix|
+    split_message = split_string(string);
+    join_string(
+        list_map(
+            split_message, 
+            |line| prefix ++ line
+        ), 
+        "\n"
+    );
+
+
 # repeats a str n times into a bigger str
 repeat_string = |str, n|
     # create n elems up
@@ -61,5 +73,6 @@ starts_with = |str, test|
     join_string,
     split_string,
     repeat_string,
-    starts_with
+    starts_with,
+    prefix_string_lines
 }
